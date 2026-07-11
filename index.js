@@ -12,7 +12,7 @@ const git = simpleGit();
 
 // The message to draw. Only letters present in FONT (below) are supported.
 // Use a single space between words.
-const MESSAGE = "HIRE ME";
+const MESSAGE = "HIRE ME!";
 
 // How many commits to make on an "on" pixel. GitHub roughly buckets shade
 // by commit count, so higher = darker green. 4-6 gives a solid dark green
@@ -38,6 +38,7 @@ const FONT = {
   E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
   M: ["10001", "11011", "10101", "10001", "10001", "10001", "10001"],
   " ": ["000", "000", "000", "000", "000", "000", "000"], // 3-col-wide blank
+  "!": ["1", "1", "1", "1", "0", "0", "1"], // 1-col-wide bar + dot
 };
 
 const LETTER_GAP = 1; // blank columns between letters
@@ -78,10 +79,23 @@ function buildPixels(message) {
 // Commit helpers
 // ---------------------------------------------------------------------------
 
+// GitHub's contribution graph always starts each column on a Sunday.
+// The naive "1 year ago" anchor date is almost never itself a Sunday, so we
+// snap it back to the most recent Sunday first. Without this, row 0 doesn't
+// actually line up with GitHub's Sunday row for every column, and the whole
+// grid renders skewed/diagonal instead of as clean vertical letters.
+function getAnchorSunday() {
+  const oneYearAgo = moment().subtract(1, "y").add(1, "d");
+  const dayOfWeek = oneYearAgo.day(); // 0 = Sunday ... 6 = Saturday
+  return oneYearAgo.subtract(dayOfWeek, "d");
+}
+
+const ANCHOR = getAnchorSunday();
+
 function dateFor(x, y) {
-  // Same convention as the original script: 1 year ago + x weeks + y days
-  // gives x = 0 as the very first (leftmost/oldest) column of the graph.
-  return moment().subtract(1, "y").add(1, "d").add(x, "w").add(y, "d");
+  // x = 0 is the first Sunday-aligned week at (or just before) the start
+  // of the graph; y = 0..6 is Sun..Sat within that week.
+  return ANCHOR.clone().add(x, "w").add(y, "d");
 }
 
 async function commitOnDate(date, seed) {
